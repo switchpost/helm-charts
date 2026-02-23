@@ -1,0 +1,21 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- $fullname := include "switchpost-dashboard.fullname" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost-dashboard.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "switchpost-dashboard.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: 3000
+      protocol: TCP

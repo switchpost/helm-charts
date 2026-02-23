@@ -1,0 +1,119 @@
+# Copyright 2026 SwitchPost Authors
+# SPDX-License-Identifier: Apache-2.0
+suite: ingress
+templates:
+  - templates/ingress.yaml
+release:
+  name: switchpost-dashboard
+  namespace: default
+chart:
+  appVersion: "1.0.0"
+tests:
+  - it: does not render by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders when enabled
+    set:
+      ingress:
+        enabled: true
+        host: dashboard.switchpost.example.com
+        path: /
+        pathType: Prefix
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Ingress
+      - equal:
+          path: metadata.name
+          value: switchpost-dashboard
+      - equal:
+          path: spec.rules[0].host
+          value: dashboard.switchpost.example.com
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /
+      - equal:
+          path: spec.rules[0].http.paths[0].pathType
+          value: Prefix
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: switchpost-dashboard
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.port.name
+          value: http
+
+  - it: sets ingressClassName
+    set:
+      ingress:
+        enabled: true
+        className: nginx
+        host: dashboard.switchpost.example.com
+    asserts:
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+
+  - it: applies annotations
+    set:
+      ingress:
+        enabled: true
+        host: dashboard.switchpost.example.com
+        annotations:
+          nginx.ingress.kubernetes.io/rewrite-target: /
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/rewrite-target"]
+          value: /
+
+  - it: configures TLS
+    set:
+      ingress:
+        enabled: true
+        host: dashboard.switchpost.example.com
+        tls:
+          enabled: true
+          secretName: dashboard-tls
+    asserts:
+      - equal:
+          path: spec.tls[0].secretName
+          value: dashboard-tls
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: dashboard.switchpost.example.com
+
+  - it: uses custom TLS hosts
+    set:
+      ingress:
+        enabled: true
+        host: dashboard.switchpost.example.com
+        tls:
+          enabled: true
+          secretName: dashboard-tls
+          hosts:
+            - dashboard.example.com
+            - dashboard2.example.com
+    asserts:
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: dashboard.example.com
+      - equal:
+          path: spec.tls[0].hosts[1]
+          value: dashboard2.example.com
+
+  - it: applies standard labels
+    set:
+      ingress:
+        enabled: true
+        host: dashboard.switchpost.example.com
+    asserts:
+      - isNotNull:
+          path: metadata.labels["helm.sh/chart"]
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost

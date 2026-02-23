@@ -1,0 +1,125 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: NetworkPolicy resources
+templates:
+  - templates/networkpolicy.yaml
+
+tests:
+  - it: renders 0 documents by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders 6 documents when enabled with webhook.enabled=true
+    set:
+      networkPolicy:
+        enabled: true
+      webhook:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 6
+
+  - it: renders 5 documents when enabled with webhook.enabled=false
+    set:
+      networkPolicy:
+        enabled: true
+      webhook:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 5
+
+  - it: "deny-all policy: correct name, podSelector, policyTypes, empty ingress/egress"
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-deny-all
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+      - contains:
+          path: spec.policyTypes
+          content: Ingress
+      - contains:
+          path: spec.policyTypes
+          content: Egress
+      - isEmpty:
+          path: spec.ingress
+      - isEmpty:
+          path: spec.egress
+
+  - it: "DNS policy: UDP 53 and TCP 53"
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-allow-egress-dns
+      - equal:
+          path: spec.egress[0].ports[0].protocol
+          value: UDP
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 53
+      - equal:
+          path: spec.egress[0].ports[1].protocol
+          value: TCP
+      - equal:
+          path: spec.egress[0].ports[1].port
+          value: 53
+
+  - it: "apiserver policy: TCP 443 and TCP 6443"
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-allow-egress-apiserver
+      - equal:
+          path: spec.egress[0].ports[0].protocol
+          value: TCP
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 443
+      - equal:
+          path: spec.egress[0].ports[1].protocol
+          value: TCP
+      - equal:
+          path: spec.egress[0].ports[1].port
+          value: 6443
+
+  - it: applies standard labels on all policies
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm

@@ -1,0 +1,262 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: ServiceMonitor
+templates:
+  - templates/servicemonitor.yaml
+release:
+  name: switchpost
+  namespace: default
+chart:
+  appVersion: "1.0.0"
+
+tests:
+  # ------------------------------------------------------------------
+  # 1. Disabled by default
+  # ------------------------------------------------------------------
+  - it: renders 0 documents when serviceMonitor is disabled (default)
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # ------------------------------------------------------------------
+  # 2. Renders 3 documents when enabled
+  # ------------------------------------------------------------------
+  - it: renders 3 ServiceMonitors when enabled with all components
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    asserts:
+      - hasDocuments:
+          count: 3
+
+  # ------------------------------------------------------------------
+  # 3. Correct names for each ServiceMonitor
+  # ------------------------------------------------------------------
+  - it: creates switchpost-api ServiceMonitor
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: ServiceMonitor
+      - equal:
+          path: metadata.name
+          value: switchpost-api
+
+  - it: creates switchpost-runner ServiceMonitor
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: ServiceMonitor
+      - equal:
+          path: metadata.name
+          value: switchpost-runner
+
+  - it: creates switchpost-scheduler ServiceMonitor
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    documentIndex: 2
+    asserts:
+      - isKind:
+          of: ServiceMonitor
+      - equal:
+          path: metadata.name
+          value: switchpost-scheduler
+
+  # ------------------------------------------------------------------
+  # 4. Correct selectors matching component labels
+  # ------------------------------------------------------------------
+  - it: has correct selector for api ServiceMonitor
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: switchpost-api
+
+  - it: has correct selector for runner ServiceMonitor
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: switchpost-runner
+
+  - it: has correct selector for scheduler ServiceMonitor
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: switchpost-scheduler
+
+  # ------------------------------------------------------------------
+  # 5. Correct interval and scrapeTimeout from values
+  # ------------------------------------------------------------------
+  - it: uses configured interval and scrapeTimeout
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 15s
+          scrapeTimeout: 5s
+          labels: {}
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.endpoints[0].port
+          value: metrics
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 15s
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 5s
+
+  # ------------------------------------------------------------------
+  # 6. Custom serviceMonitor.labels propagate
+  # ------------------------------------------------------------------
+  - it: propagates custom serviceMonitor labels to api
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels:
+            release: kube-prometheus
+            team: platform
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: kube-prometheus
+      - equal:
+          path: metadata.labels.team
+          value: platform
+
+  - it: propagates custom serviceMonitor labels to runner
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels:
+            release: kube-prometheus
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: kube-prometheus
+
+  - it: propagates custom serviceMonitor labels to scheduler
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels:
+            release: kube-prometheus
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: kube-prometheus
+
+  # ------------------------------------------------------------------
+  # 7. Disabling a component reduces document count
+  # ------------------------------------------------------------------
+  - it: renders 2 documents when runner is disabled
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+      runner:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders 2 documents when api is disabled
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+      api:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders 2 documents when scheduler is disabled
+    set:
+      metrics:
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          scrapeTimeout: 10s
+          labels: {}
+      scheduler:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2

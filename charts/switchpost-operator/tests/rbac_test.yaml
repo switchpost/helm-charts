@@ -1,0 +1,137 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: RBAC resources
+templates:
+  - templates/serviceaccount.yaml
+  - templates/clusterrole.yaml
+  - templates/clusterrolebinding.yaml
+
+tests:
+  - it: renders a ServiceAccount by default
+    template: templates/serviceaccount.yaml
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: switchpost-operator
+
+  - it: renders a ClusterRole by default
+    template: templates/clusterrole.yaml
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-manager
+
+  - it: renders a ClusterRoleBinding by default
+    template: templates/clusterrolebinding.yaml
+    asserts:
+      - isKind:
+          of: ClusterRoleBinding
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-manager
+      - equal:
+          path: roleRef.name
+          value: switchpost-operator-manager
+      - equal:
+          path: subjects[0].kind
+          value: ServiceAccount
+      - equal:
+          path: subjects[0].name
+          value: switchpost-operator
+
+  - it: renders nothing when serviceAccount.create is false
+    set:
+      serviceAccount:
+        create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: propagates a custom service account name
+    template: templates/serviceaccount.yaml
+    set:
+      serviceAccount:
+        create: true
+        name: my-sa
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-sa
+
+  - it: propagates custom SA name to ClusterRoleBinding subjects
+    template: templates/clusterrolebinding.yaml
+    set:
+      serviceAccount:
+        create: true
+        name: my-sa
+    asserts:
+      - equal:
+          path: subjects[0].name
+          value: my-sa
+
+  - it: renders SA annotations when set
+    template: templates/serviceaccount.yaml
+    set:
+      serviceAccount:
+        create: true
+        annotations:
+          eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-role"
+    asserts:
+      - equal:
+          path: metadata.annotations["eks.amazonaws.com/role-arn"]
+          value: "arn:aws:iam::123456789012:role/my-role"
+
+  - it: applies standard labels to ServiceAccount
+    template: templates/serviceaccount.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: applies standard labels to ClusterRole
+    template: templates/clusterrole.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: applies standard labels to ClusterRoleBinding
+    template: templates/clusterrolebinding.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: ClusterRole has expected rules
+    template: templates/clusterrole.yaml
+    asserts:
+      - isNotEmpty:
+          path: rules
+      - equal:
+          path: rules[0].apiGroups[0]
+          value: ""

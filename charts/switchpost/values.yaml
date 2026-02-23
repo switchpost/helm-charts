@@ -1,0 +1,265 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+## ==========================================================================
+## SwitchPost Helm Chart
+##
+## NOTE: This chart uses fullnameOverride to produce predictable object
+## names. It does NOT support multiple installations in the same namespace.
+## Use separate namespaces for staging/production.
+## ==========================================================================
+
+## ---------------------------------------------------------------------------
+## Image
+## ---------------------------------------------------------------------------
+image:
+  repository: switchpost/switchpost
+  pullPolicy: IfNotPresent
+  tag: ""  # defaults to Chart.appVersion
+
+fullnameOverride: "switchpost"
+
+imagePullSecrets: []
+
+
+## ---------------------------------------------------------------------------
+## Adapter selection — controls which backend each subsystem uses
+## ---------------------------------------------------------------------------
+adapters:
+  queue: "postgres"         # postgres, redis, sqs, pubsub
+  resultStore: "postgres"   # postgres, s3, gcs
+  lock: "postgres"          # postgres, redis, etcd
+  concurrency: "postgres"   # postgres, redis
+  rateLimiter: "memory"     # memory, redis
+  runEventBus: "postgres"   # postgres, redis, memory
+  secretManager: "local"    # local, vault, gcp, aws
+  notifier: "webhook"       # webhook, redis-stream, sns
+
+## ---------------------------------------------------------------------------
+## Security — pod and container security contexts
+## ---------------------------------------------------------------------------
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+## ---------------------------------------------------------------------------
+## API Service
+## ---------------------------------------------------------------------------
+api:
+  enabled: true
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilization: 70
+  service:
+    type: ClusterIP
+    port: 80
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    host: ""  # e.g., api.switchpost.example.com
+    path: /
+    pathType: Prefix
+    tls:
+      enabled: false
+      secretName: ""  # e.g., switchpost-api-tls
+      hosts: []  # defaults to [host] if empty; override for multi-host certs
+  cors:
+    allowedOrigins: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+## ---------------------------------------------------------------------------
+## Runner Service
+## ---------------------------------------------------------------------------
+runner:
+  enabled: true
+  replicas: 2
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  terminationGracePeriodSeconds: 300
+  workerConcurrency: 5
+  watchdogInterval: 30s
+  purgeInterval: 1h
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 20
+    targetCPUUtilization: 70
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+## ---------------------------------------------------------------------------
+## Scheduler Service
+## NOTE: Defaults to 1 replica. The scheduler evaluates cron triggers and
+## enqueues tasks. Running multiple replicas without application-level leader
+## election WILL fire duplicate triggers. Only increase replicas if you have
+## verified that the lock adapter provides leader election for the scheduler.
+## ---------------------------------------------------------------------------
+scheduler:
+  enabled: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  cronPollInterval: 5s
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+## ---------------------------------------------------------------------------
+## Telemetry / Observability
+## ---------------------------------------------------------------------------
+telemetry:
+  tracingEnabled: false
+  tracingExporter: "otlp"
+  tracingEndpoint: ""
+  samplingRate: 0.1
+
+## ---------------------------------------------------------------------------
+## Prometheus metrics
+## ---------------------------------------------------------------------------
+metrics:
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}  # additional labels for Prometheus serviceMonitorSelector
+
+## ---------------------------------------------------------------------------
+## Postgres connection-pool tuning
+## ---------------------------------------------------------------------------
+postgres:
+  maxConns: 25
+  minConns: 5
+  migrateOnStart: false
+
+## ---------------------------------------------------------------------------
+## Migration Job
+## Runs as a pre-install/pre-upgrade Helm hook so the schema is ready
+## before application pods start.
+## ---------------------------------------------------------------------------
+migration:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+
+## ---------------------------------------------------------------------------
+## Service Account
+## ---------------------------------------------------------------------------
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+## ---------------------------------------------------------------------------
+## Health probes (shared across API / Runner / Scheduler)
+## ---------------------------------------------------------------------------
+startupProbe:
+  httpGet:
+    path: /livez
+    port: metrics
+  failureThreshold: 30
+  periodSeconds: 5
+
+livenessProbe:
+  httpGet:
+    path: /livez
+    port: metrics
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: metrics
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+## ---------------------------------------------------------------------------
+## Pod Disruption Budgets
+## ---------------------------------------------------------------------------
+pdb:
+  api:
+    enabled: true
+    minAvailable: 1
+  runner:
+    enabled: true
+    minAvailable: 1
+
+## ---------------------------------------------------------------------------
+## Network Policies
+## ---------------------------------------------------------------------------
+networkPolicy:
+  enabled: false
+
+## ===========================================================================
+## Extra envFrom entries mounted into ALL containers.
+## The chart always injects the config ConfigMap automatically.
+## Add your secrets here.
+##
+## Example — one secret per concern:
+##   extraEnvFrom:
+##     - secretRef:
+##         name: switchpost-postgres   # must contain SWITCHPOST_POSTGRES__DSN
+##     - secretRef:
+##         name: switchpost-auth       # SWITCHPOST_AUTH__ADMIN_KEY, JWT_SECRET
+##     - secretRef:
+##         name: switchpost-redis      # SWITCHPOST_REDIS__URL
+##
+## Or one big secret:
+##   extraEnvFrom:
+##     - secretRef:
+##         name: switchpost-credentials
+## ===========================================================================
+extraEnvFrom: []
+
+podAnnotations: {}
+podLabels: {}

@@ -1,0 +1,127 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+## ==========================================================================
+## SwitchPost Operator Helm Chart
+##
+## NOTE: This chart uses fullnameOverride to produce predictable object
+## names. It does NOT support multiple installations in the same namespace.
+## Use separate namespaces for multi-instance setups.
+## ==========================================================================
+
+## ---------------------------------------------------------------------------
+## Image
+## ---------------------------------------------------------------------------
+image:
+  repository: ghcr.io/switchpost/switchpost-operator
+  pullPolicy: IfNotPresent
+  tag: ""  # defaults to Chart.appVersion
+
+fullnameOverride: "switchpost-operator"
+
+imagePullSecrets: []
+
+## ---------------------------------------------------------------------------
+## Operator configuration
+## ---------------------------------------------------------------------------
+replicaCount: 1
+leaderElect: true
+
+## Metrics endpoint
+metricsBindAddress: ":8443"
+metricsSecure: true
+
+## Health probes
+healthProbeBindAddress: ":8081"
+
+## HTTP/2 is disabled by default for security
+enableHTTP2: false
+
+## ---------------------------------------------------------------------------
+## Webhook configuration
+## ---------------------------------------------------------------------------
+webhook:
+  enabled: true
+  port: 9443
+  ## cert-manager integration (recommended)
+  certManager:
+    enabled: true
+    ## Reference an existing Issuer/ClusterIssuer. Leave empty to create a
+    ## self-signed Issuer automatically.
+    ##   issuerRef:
+    ##     name: my-ca-issuer
+    ##     kind: ClusterIssuer
+    issuerRef: {}
+  ## Manual TLS — only used when certManager.enabled=false.
+  ## Provide the name of a Secret containing tls.crt and tls.key.
+  existingSecret: ""
+
+## ---------------------------------------------------------------------------
+## Prometheus metrics
+## ---------------------------------------------------------------------------
+metrics:
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}  # additional labels for Prometheus serviceMonitorSelector
+
+## ---------------------------------------------------------------------------
+## Resources (matching operator kustomize defaults)
+## ---------------------------------------------------------------------------
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
+
+## ---------------------------------------------------------------------------
+## Security — pod and container security contexts
+## ---------------------------------------------------------------------------
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+
+## ---------------------------------------------------------------------------
+## Service Account
+## ---------------------------------------------------------------------------
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+## ---------------------------------------------------------------------------
+## Network Policies
+## ---------------------------------------------------------------------------
+networkPolicy:
+  enabled: false
+
+## ---------------------------------------------------------------------------
+## Scheduling
+## ---------------------------------------------------------------------------
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+podLabels: {}
+

@@ -1,0 +1,22 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+
+{{- if .Values.serviceAccount.create }}
+{{- $fullname := include "switchpost-operator.fullname" . -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-manager
+  labels:
+    {{- include "switchpost-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-manager
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "switchpost-operator.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

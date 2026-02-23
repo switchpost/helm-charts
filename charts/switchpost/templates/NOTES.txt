@@ -1,0 +1,88 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/}}
+
+{{- $fullname := .Values.fullnameOverride | default .Release.Name -}}
+
+SwitchPost has been {{ if .Release.IsInstall }}installed{{ else }}upgraded{{ end }}.
+
+== Secrets ==
+
+The chart never creates secrets. Create Kubernetes Secrets containing
+the correctly-named SWITCHPOST_* env vars, then mount them via envFrom:
+
+  # Example: create a secret with the Postgres DSN
+  kubectl create secret generic switchpost-postgres \
+    --namespace {{ .Release.Namespace }} \
+    --from-literal=SWITCHPOST_POSTGRES__DSN='postgres://user:pass@host:5432/switchpost'
+
+  # Then in your values.yaml:
+  extraEnvFrom:
+    - secretRef:
+        name: switchpost-postgres
+
+Common env vars by concern:
+  Postgres:  SWITCHPOST_POSTGRES__DSN
+  Auth:      SWITCHPOST_AUTH__ADMIN_KEY, SWITCHPOST_AUTH__JWT_SECRET
+  Redis:     SWITCHPOST_REDIS__URL
+  GitHub:    SWITCHPOST_AUTH__GITHUB__CLIENT_ID, CLIENT_SECRET
+  Google:    SWITCHPOST_AUTH__GOOGLE__CLIENT_ID, CLIENT_SECRET
+
+== Access ==
+{{- if .Values.api.enabled }}
+
+  API:
+{{- if .Values.api.ingress.enabled }}
+    https://{{ .Values.api.ingress.host }}
+{{- else }}
+    kubectl port-forward svc/{{ $fullname }}-api 8080:{{ .Values.api.service.port }} -n {{ .Release.Namespace }}
+{{- end }}
+{{- end }}
+
+
+  Metrics (Prometheus):
+{{- if .Values.api.enabled }}
+    svc/{{ $fullname }}-api:9090/metrics
+{{- end }}
+{{- if .Values.runner.enabled }}
+    svc/{{ $fullname }}-runner:9090/metrics
+{{- end }}
+{{- if .Values.scheduler.enabled }}
+    svc/{{ $fullname }}-scheduler:9090/metrics
+{{- end }}
+
+== Verify ==
+
+  kubectl get pods -l app.kubernetes.io/part-of=switchpost -n {{ .Release.Namespace }}
+{{- if .Values.api.enabled }}
+  kubectl logs -l app.kubernetes.io/component={{ $fullname }}-api -n {{ .Release.Namespace }}
+{{- end }}
+
+== Notes ==
+{{- if .Values.migration.enabled }}
+
+  - Migration job runs as a pre-install/pre-upgrade Helm hook.
+{{- end }}
+  - Scheduler defaults to 1 replica. Increase only with leader election configured.
+{{- if .Values.runner.enabled }}
+  - Runner terminationGracePeriodSeconds={{ .Values.runner.terminationGracePeriodSeconds }}s.
+    Set this >= your longest expected task duration.
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+  - Network policies are DISABLED. Set networkPolicy.enabled=true for production.
+{{- end }}
+{{- if not .Values.metrics.serviceMonitor.enabled }}
+  - ServiceMonitor is DISABLED. Set metrics.serviceMonitor.enabled=true if using Prometheus Operator.
+{{- end }}

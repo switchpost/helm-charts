@@ -1,0 +1,20 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if and .Values.runner.enabled .Values.pdb.runner.enabled }}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $fullname }}-runner
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $fullname }}-runner
+spec:
+  minAvailable: {{ .Values.pdb.runner.minAvailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: {{ $fullname }}-runner
+{{- end }}

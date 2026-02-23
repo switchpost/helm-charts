@@ -1,0 +1,28 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if .Values.api.enabled }}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $fullname }}-api
+spec:
+  type: {{ .Values.api.service.type }}
+  selector:
+    {{- include "switchpost.selectorLabels" (dict "root" . "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.api.service.port }}
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+{{- end }}

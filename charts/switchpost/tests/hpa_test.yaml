@@ -1,0 +1,156 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: HorizontalPodAutoscaler
+templates:
+  - templates/hpa-api.yaml
+  - templates/hpa-runner.yaml
+release:
+  name: switchpost
+  namespace: default
+
+tests:
+  # --------------------------------------------------------------------------
+  # 1. API HPA rendered by default
+  # --------------------------------------------------------------------------
+  - it: should render API HPA by default
+    template: templates/hpa-api.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: HorizontalPodAutoscaler
+
+  # --------------------------------------------------------------------------
+  # 2. Correct scaleTargetRef
+  # --------------------------------------------------------------------------
+  - it: should target the api Deployment
+    template: templates/hpa-api.yaml
+    asserts:
+      - equal:
+          path: spec.scaleTargetRef.apiVersion
+          value: apps/v1
+      - equal:
+          path: spec.scaleTargetRef.kind
+          value: Deployment
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: switchpost-api
+
+  # --------------------------------------------------------------------------
+  # 3. Correct min/max replicas and CPU target
+  # --------------------------------------------------------------------------
+  - it: should have correct default scaling parameters
+    template: templates/hpa-api.yaml
+    asserts:
+      - equal:
+          path: spec.minReplicas
+          value: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 10
+      - equal:
+          path: spec.metrics[0].resource.name
+          value: cpu
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 70
+
+  # --------------------------------------------------------------------------
+  # 4. NOT rendered when api.autoscaling.enabled=false
+  # --------------------------------------------------------------------------
+  - it: should not render API HPA when autoscaling is disabled
+    template: templates/hpa-api.yaml
+    set:
+      api:
+        autoscaling:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # --------------------------------------------------------------------------
+  # 5. NOT rendered when api.enabled=false
+  # --------------------------------------------------------------------------
+  - it: should not render API HPA when api is disabled
+    template: templates/hpa-api.yaml
+    set:
+      api:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # --------------------------------------------------------------------------
+  # 6. Runner HPA NOT rendered by default
+  # --------------------------------------------------------------------------
+  - it: should not render runner HPA by default
+    template: templates/hpa-runner.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # --------------------------------------------------------------------------
+  # 7. Runner HPA rendered when runner.autoscaling.enabled=true
+  # --------------------------------------------------------------------------
+  - it: should render runner HPA when autoscaling is enabled
+    template: templates/hpa-runner.yaml
+    set:
+      runner:
+        autoscaling:
+          enabled: true
+          minReplicas: 2
+          maxReplicas: 20
+          targetCPUUtilization: 70
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: HorizontalPodAutoscaler
+      - equal:
+          path: metadata.name
+          value: switchpost-runner
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: switchpost-runner
+      - equal:
+          path: spec.minReplicas
+          value: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 20
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 70
+
+  # --------------------------------------------------------------------------
+  # 8. Standard labels on API HPA
+  # --------------------------------------------------------------------------
+  - it: should include standard labels on API HPA
+    template: templates/hpa-api.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - isNotEmpty:
+          path: metadata.labels["helm.sh/chart"]
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: "1.0.0"
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: switchpost-api

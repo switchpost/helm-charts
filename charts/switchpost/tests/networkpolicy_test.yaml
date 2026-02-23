@@ -1,0 +1,299 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: NetworkPolicy
+release:
+  name: switchpost
+  namespace: default
+templates:
+  - templates/networkpolicy.yaml
+
+tests:
+  # ==========================================================================
+  # Document count
+  # ==========================================================================
+  - it: should render 0 documents when networkPolicy.enabled is false (default)
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should render 8 documents when networkPolicy enabled with defaults
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 8
+
+  - it: should render 9 documents when networkPolicy + tracing enabled
+    set:
+      networkPolicy:
+        enabled: true
+      telemetry:
+        tracingEnabled: true
+    asserts:
+      - hasDocuments:
+          count: 9
+
+  # ==========================================================================
+  # deny-all policy
+  # ==========================================================================
+  - it: should have deny-all with correct podSelector and empty ingress/egress
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: switchpost-deny-all
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+            - Egress
+      - isEmpty:
+          path: spec.ingress
+      - isEmpty:
+          path: spec.egress
+
+  # ==========================================================================
+  # DNS egress policy
+  # ==========================================================================
+  - it: should have DNS policy with UDP 53 and TCP 53 ports
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: switchpost-allow-egress-dns
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Egress
+      - equal:
+          path: spec.egress[0].ports[0]
+          value:
+            protocol: UDP
+            port: 53
+      - equal:
+          path: spec.egress[0].ports[1]
+          value:
+            protocol: TCP
+            port: 53
+
+  # ==========================================================================
+  # API ingress policy
+  # ==========================================================================
+  - it: should have API ingress policy with ports 8080 and 9090
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 2
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: switchpost-allow-ingress-api
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: switchpost-api
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+      - equal:
+          path: spec.ingress[0].ports[0]
+          value:
+            protocol: TCP
+            port: 8080
+      - equal:
+          path: spec.ingress[0].ports[1]
+          value:
+            protocol: TCP
+            port: 9090
+
+  # ==========================================================================
+  # Postgres egress policy
+  # ==========================================================================
+  - it: should have postgres egress policy with port 5432
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 5
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: switchpost-allow-egress-postgres
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Egress
+      - equal:
+          path: spec.egress[0].ports[0]
+          value:
+            protocol: TCP
+            port: 5432
+
+  # ==========================================================================
+  # Standard labels
+  # ==========================================================================
+  - it: should include standard labels on deny-all policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - isNotEmpty:
+          path: metadata.labels["helm.sh/chart"]
+      - isNotEmpty:
+          path: metadata.labels["app.kubernetes.io/version"]
+
+  - it: should include standard labels on DNS egress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - isNotEmpty:
+          path: metadata.labels["helm.sh/chart"]
+      - isNotEmpty:
+          path: metadata.labels["app.kubernetes.io/version"]
+
+  - it: should include standard labels on API ingress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - isNotEmpty:
+          path: metadata.labels["helm.sh/chart"]
+      - isNotEmpty:
+          path: metadata.labels["app.kubernetes.io/version"]
+
+  - it: should include standard labels on runner ingress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 3
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: should include standard labels on scheduler ingress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 4
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: should include standard labels on postgres egress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 5
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: should include standard labels on redis egress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 6
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: should include standard labels on HTTPS egress policy
+    set:
+      networkPolicy:
+        enabled: true
+    documentIndex: 7
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+
+  - it: should include standard labels on OTLP egress policy
+    set:
+      networkPolicy:
+        enabled: true
+      telemetry:
+        tracingEnabled: true
+    documentIndex: 8
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm

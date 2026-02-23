@@ -1,0 +1,160 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: service templates
+templates:
+  - templates/service-webhook.yaml
+  - templates/service-metrics.yaml
+
+tests:
+  - it: renders 2 services by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/service-webhook.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/service-metrics.yaml
+
+  - it: webhook service has correct kind and name
+    asserts:
+      - isKind:
+          of: Service
+        template: templates/service-webhook.yaml
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-webhook
+        template: templates/service-webhook.yaml
+
+  - it: webhook service has port 443 with targetPort 9443
+    asserts:
+      - equal:
+          path: spec.ports[0].port
+          value: 443
+        template: templates/service-webhook.yaml
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 9443
+        template: templates/service-webhook.yaml
+      - equal:
+          path: spec.ports[0].name
+          value: https
+        template: templates/service-webhook.yaml
+
+  - it: metrics service has correct kind and name
+    asserts:
+      - isKind:
+          of: Service
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-metrics
+        template: templates/service-metrics.yaml
+
+  - it: metrics service has port 8443 with targetPort 8443
+    asserts:
+      - equal:
+          path: spec.ports[0].port
+          value: 8443
+        template: templates/service-metrics.yaml
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 8443
+        template: templates/service-metrics.yaml
+      - equal:
+          path: spec.ports[0].name
+          value: metrics
+        template: templates/service-metrics.yaml
+
+  - it: webhook not rendered when webhook disabled
+    set:
+      webhook:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/service-webhook.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/service-metrics.yaml
+
+  - it: custom metricsBindAddress propagates to metrics service
+    set:
+      metricsBindAddress: ":9090"
+    asserts:
+      - equal:
+          path: spec.ports[0].port
+          value: 9090
+        template: templates/service-metrics.yaml
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 9090
+        template: templates/service-metrics.yaml
+
+  - it: webhook service has standard labels
+    asserts:
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: switchpost-operator-0.1.0
+        template: templates/service-webhook.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: "1.0.0"
+        template: templates/service-webhook.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+        template: templates/service-webhook.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+        template: templates/service-webhook.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: switchpost-operator-webhook
+        template: templates/service-webhook.yaml
+
+  - it: metrics service has standard labels
+    asserts:
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: switchpost-operator-0.1.0
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: "1.0.0"
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: switchpost-operator-metrics
+        template: templates/service-metrics.yaml
+
+  - it: webhook service has selector labels
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/name"]
+          value: switchpost-operator
+        template: templates/service-webhook.yaml
+      - equal:
+          path: spec.selector["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+        template: templates/service-webhook.yaml

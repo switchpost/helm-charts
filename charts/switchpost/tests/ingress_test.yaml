@@ -1,0 +1,199 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: ingress
+release:
+  name: switchpost
+  namespace: default
+templates:
+  - templates/ingress-api.yaml
+
+tests:
+  # --------------------------------------------------------------------------
+  # 1. API ingress NOT rendered by default (ingress.enabled=false)
+  # --------------------------------------------------------------------------
+  - it: does not render API ingress by default
+    template: templates/ingress-api.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # --------------------------------------------------------------------------
+  # 2. API ingress renders correctly when enabled with host
+  # --------------------------------------------------------------------------
+  - it: renders API ingress with correct name, host, path, pathType, and backend
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+          path: /
+          pathType: Prefix
+    asserts:
+      - isKind:
+          of: Ingress
+      - equal:
+          path: metadata.name
+          value: switchpost-api
+      - equal:
+          path: metadata.namespace
+          value: default
+      - equal:
+          path: spec.rules[0].host
+          value: api.switchpost.example.com
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /
+      - equal:
+          path: spec.rules[0].http.paths[0].pathType
+          value: Prefix
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: switchpost-api
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.port.name
+          value: http
+
+  # --------------------------------------------------------------------------
+  # 3. API ingress annotations work
+  # --------------------------------------------------------------------------
+  - it: applies annotations to API ingress
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+          annotations:
+            nginx.ingress.kubernetes.io/rewrite-target: /
+            cert-manager.io/cluster-issuer: letsencrypt-prod
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/rewrite-target"]
+          value: /
+      - equal:
+          path: metadata.annotations["cert-manager.io/cluster-issuer"]
+          value: letsencrypt-prod
+
+  # --------------------------------------------------------------------------
+  # 4. API ingress ingressClassName set when provided
+  # --------------------------------------------------------------------------
+  - it: sets ingressClassName on API ingress when provided
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+          className: nginx
+    asserts:
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+
+  # --------------------------------------------------------------------------
+  # 5. API ingress TLS section rendered when tls.enabled=true
+  # --------------------------------------------------------------------------
+  - it: renders TLS section on API ingress when tls.enabled is true
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+          tls:
+            enabled: true
+            secretName: switchpost-api-tls
+    asserts:
+      - equal:
+          path: spec.tls[0].secretName
+          value: switchpost-api-tls
+
+  # --------------------------------------------------------------------------
+  # 6. API ingress TLS hosts default to [host] when tls.hosts is empty
+  # --------------------------------------------------------------------------
+  - it: defaults TLS hosts to the ingress host when tls.hosts is empty
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+          tls:
+            enabled: true
+            secretName: switchpost-api-tls
+            hosts: []
+    asserts:
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: api.switchpost.example.com
+
+  # --------------------------------------------------------------------------
+  # 7. Custom tls.hosts override the default
+  # --------------------------------------------------------------------------
+  - it: uses custom tls.hosts when provided
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+          tls:
+            enabled: true
+            secretName: switchpost-api-tls
+            hosts:
+              - api.switchpost.example.com
+              - api2.switchpost.example.com
+    asserts:
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: api.switchpost.example.com
+      - equal:
+          path: spec.tls[0].hosts[1]
+          value: api2.switchpost.example.com
+
+  # --------------------------------------------------------------------------
+  # 8. Standard labels on API ingress
+  # --------------------------------------------------------------------------
+  - it: applies standard labels to API ingress
+    template: templates/ingress-api.yaml
+    set:
+      api:
+        enabled: true
+        ingress:
+          enabled: true
+          host: api.switchpost.example.com
+    asserts:
+      - isNotNull:
+          path: metadata.labels["helm.sh/chart"]
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: "1.0.0"
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: switchpost-api
+

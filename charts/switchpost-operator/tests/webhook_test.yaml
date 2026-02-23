@@ -1,0 +1,79 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: ValidatingWebhookConfiguration
+templates:
+  - templates/validatingwebhookconfiguration.yaml
+
+tests:
+  - it: renders by default
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: has correct name
+    asserts:
+      - equal:
+          path: metadata.name
+          value: switchpost-operator-validating
+
+  - it: has cert-manager annotation when certManager.enabled is true
+    asserts:
+      - isNotEmpty:
+          path: metadata.annotations["cert-manager.io/inject-ca-from"]
+
+  - it: has no cert-manager annotation when certManager.enabled is false
+    set:
+      webhook:
+        enabled: true
+        certManager:
+          enabled: false
+    asserts:
+      - isNull:
+          path: metadata.annotations
+
+  - it: renders 0 documents when webhook.enabled is false
+    set:
+      webhook:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: has 3 webhooks
+    asserts:
+      - lengthEqual:
+          path: webhooks
+          count: 3
+
+  - it: each webhook references service switchpost-operator-webhook
+    asserts:
+      - equal:
+          path: webhooks[0].clientConfig.service.name
+          value: switchpost-operator-webhook
+      - equal:
+          path: webhooks[1].clientConfig.service.name
+          value: switchpost-operator-webhook
+      - equal:
+          path: webhooks[2].clientConfig.service.name
+          value: switchpost-operator-webhook
+
+  - it: applies standard labels
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost-operator
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm

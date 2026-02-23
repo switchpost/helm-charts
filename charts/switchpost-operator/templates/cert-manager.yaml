@@ -1,0 +1,45 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+{{- if and .Values.webhook.enabled .Values.webhook.certManager.enabled }}
+{{- $fullname := include "switchpost-operator.fullname" . }}
+{{- if not .Values.webhook.certManager.issuerRef.name }}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ $fullname }}-selfsigned
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost-operator.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+{{- end }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $fullname }}-webhook-cert
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost-operator.labels" . | nindent 4 }}
+spec:
+  secretName: {{ $fullname }}-webhook-certs
+  dnsNames:
+    - {{ $fullname }}-webhook.{{ .Release.Namespace }}.svc
+    - {{ $fullname }}-webhook.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef:
+    name: {{ .Values.webhook.certManager.issuerRef.name | default (printf "%s-selfsigned" $fullname) }}
+    kind: {{ .Values.webhook.certManager.issuerRef.kind | default "Issuer" }}
+{{- end }}

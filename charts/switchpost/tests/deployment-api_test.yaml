@@ -1,0 +1,324 @@
+# Copyright 2026 SwitchPost Authors
+# SPDX-License-Identifier: Apache-2.0
+suite: deployment-api
+templates:
+  - templates/deployment-api.yaml
+release:
+  name: switchpost
+  namespace: default
+chart:
+  appVersion: "1.0.0"
+tests:
+  - it: renders with defaults
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment
+      - equal:
+          path: metadata.name
+          value: switchpost-api
+      - equal:
+          path: metadata.namespace
+          value: default
+
+  - it: uses autoscaling minReplicas when autoscaling is enabled
+    set:
+      api.autoscaling.enabled: true
+      api.autoscaling.minReplicas: 3
+      api.replicas: 5
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: uses static replicas when autoscaling is disabled
+    set:
+      api.autoscaling.enabled: false
+      api.replicas: 4
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 4
+
+  - it: produces 0 documents when disabled
+    set:
+      api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: sets correct container args
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - serve
+            - --service=api
+
+  - it: exposes http and metrics ports
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+
+  - it: sets SWITCHPOST_SERVICE__NAME env var
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[0].name
+          value: SWITCHPOST_SERVICE__NAME
+      - equal:
+          path: spec.template.spec.containers[0].env[0].value
+          value: api
+
+  - it: includes configmap in envFrom
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: switchpost-config
+
+  - it: includes extraEnvFrom entries
+    set:
+      extraEnvFrom:
+        - secretRef:
+            name: switchpost-postgres
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: switchpost-postgres
+
+  - it: renders the correct image
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: switchpost/switchpost:1.0.0
+
+  - it: uses custom image tag
+    set:
+      image.tag: "2.0.0"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: switchpost/switchpost:2.0.0
+
+  - it: sets pod security context
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 1000
+
+  - it: sets container security context
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value:
+            - ALL
+
+  - it: configures startup probe
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet.path
+          value: /livez
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet.port
+          value: metrics
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 30
+
+  - it: configures liveness probe
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /livez
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.port
+          value: metrics
+
+  - it: configures readiness probe
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.port
+          value: metrics
+
+  - it: mounts tmp volume
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+
+  - it: applies common labels
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: switchpost-api
+
+  - it: applies selector labels
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: switchpost
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: switchpost-api
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: switchpost
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: switchpost-api
+
+  - it: applies nodeSelector when set
+    set:
+      api.nodeSelector:
+        disktype: ssd
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector.disktype
+          value: ssd
+
+  - it: does not render nodeSelector when empty
+    asserts:
+      - isNull:
+          path: spec.template.spec.nodeSelector
+
+  - it: applies tolerations when set
+    set:
+      api.tolerations:
+        - key: dedicated
+          operator: Equal
+          value: api
+          effect: NoSchedule
+    asserts:
+      - contains:
+          path: spec.template.spec.tolerations
+          content:
+            key: dedicated
+            operator: Equal
+            value: api
+            effect: NoSchedule
+
+  - it: does not render tolerations when empty
+    asserts:
+      - isNull:
+          path: spec.template.spec.tolerations
+
+  - it: applies affinity when set
+    set:
+      api.affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+    asserts:
+      - isNotNull:
+          path: spec.template.spec.affinity.podAntiAffinity
+
+  - it: does not render affinity when empty
+    asserts:
+      - isNull:
+          path: spec.template.spec.affinity
+
+  - it: applies podAnnotations
+    set:
+      podAnnotations:
+        prometheus.io/scrape: "true"
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["prometheus.io/scrape"]
+          value: "true"
+
+  - it: applies podLabels
+    set:
+      podLabels:
+        custom-label: custom-value
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels.custom-label
+          value: custom-value
+
+  - it: applies imagePullSecrets
+    set:
+      imagePullSecrets:
+        - name: my-registry-secret
+    asserts:
+      - contains:
+          path: spec.template.spec.imagePullSecrets
+          content:
+            name: my-registry-secret
+
+  - it: uses default serviceAccountName
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: switchpost
+
+  - it: uses custom serviceAccount name
+    set:
+      serviceAccount.name: custom-sa
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: custom-sa
+
+  - it: sets api resources
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: 100m
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 128Mi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 256Mi
+
+  - it: uses image pullPolicy from values
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+
+  - it: uses fullnameOverride
+    set:
+      fullnameOverride: custom-name
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-name-api

@@ -1,0 +1,44 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if and .Values.api.enabled .Values.api.ingress.enabled }}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $fullname }}-api
+  {{- with .Values.api.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.api.ingress.className }}
+  ingressClassName: {{ .Values.api.ingress.className }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.api.ingress.host | quote }}
+      http:
+        paths:
+          - path: {{ .Values.api.ingress.path }}
+            pathType: {{ .Values.api.ingress.pathType }}
+            backend:
+              service:
+                name: {{ $fullname }}-api
+                port:
+                  name: http
+  {{- if .Values.api.ingress.tls.enabled }}
+  tls:
+    - secretName: {{ .Values.api.ingress.tls.secretName }}
+      hosts:
+        {{- if .Values.api.ingress.tls.hosts }}
+        {{- toYaml .Values.api.ingress.tls.hosts | nindent 8 }}
+        {{- else }}
+        - {{ .Values.api.ingress.host | quote }}
+        {{- end }}
+  {{- end }}
+{{- end }}

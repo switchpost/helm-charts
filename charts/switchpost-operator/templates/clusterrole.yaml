@@ -1,0 +1,65 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+
+{{- if .Values.serviceAccount.create }}
+{{- $fullname := include "switchpost-operator.fullname" . -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-manager
+  labels:
+    {{- include "switchpost-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets", "services"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["switchpost.io"]
+    resources: ["connections"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["switchpost.io"]
+    resources:
+      - "connections/finalizers"
+      - "instances/finalizers"
+      - "policybindings/finalizers"
+      - "principals/finalizers"
+      - "tasks/finalizers"
+      - "tenants/finalizers"
+      - "triggers/finalizers"
+    verbs: ["update"]
+  - apiGroups: ["switchpost.io"]
+    resources:
+      - "connections/status"
+      - "instances/status"
+      - "policybindings/status"
+      - "principals/status"
+      - "tasks/status"
+      - "tenants/status"
+      - "triggers/status"
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["switchpost.io"]
+    resources: ["instances", "policybindings", "principals", "tasks", "tenants", "triggers"]
+    verbs: ["get", "list", "patch", "update", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create", "get", "list", "update"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+{{- end }}

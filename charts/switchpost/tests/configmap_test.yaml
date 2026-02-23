@@ -1,0 +1,230 @@
+# Copyright 2026 SwitchPost Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+suite: ConfigMap
+templates:
+  - templates/configmap.yaml
+
+tests:
+  # --------------------------------------------------------------------------
+  # 1. Default rendering
+  # --------------------------------------------------------------------------
+  - it: should render a ConfigMap with the correct name
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: switchpost-config
+
+  # --------------------------------------------------------------------------
+  # 2. Helm hook annotations
+  # --------------------------------------------------------------------------
+  - it: should have pre-install/pre-upgrade hook annotations
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: pre-install,pre-upgrade
+      - equal:
+          path: metadata.annotations["helm.sh/hook-weight"]
+          value: "-10"
+      - equal:
+          path: metadata.annotations["helm.sh/hook-delete-policy"]
+          value: before-hook-creation
+
+  # --------------------------------------------------------------------------
+  # 3. All default SWITCHPOST env vars
+  # --------------------------------------------------------------------------
+  - it: should set all default environment variables
+    asserts:
+      # Service ports
+      - equal:
+          path: data.SWITCHPOST_SERVICE__HTTP_PORT
+          value: "8080"
+      - equal:
+          path: data.SWITCHPOST_SERVICE__METRICS_PORT
+          value: "9090"
+      # Adapters
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__QUEUE
+          value: "postgres"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__RESULT_STORE
+          value: "postgres"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__LOCK
+          value: "postgres"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__CONCURRENCY
+          value: "postgres"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__RATE_LIMITER
+          value: "memory"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__RUN_EVENT_BUS
+          value: "postgres"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__SECRET_MANAGER
+          value: "local"
+      - equal:
+          path: data.SWITCHPOST_ADAPTERS__NOTIFIER
+          value: "webhook"
+      # Postgres
+      - equal:
+          path: data.SWITCHPOST_POSTGRES__MAX_CONNS
+          value: "25"
+      - equal:
+          path: data.SWITCHPOST_POSTGRES__MIN_CONNS
+          value: "5"
+      - equal:
+          path: data.SWITCHPOST_POSTGRES__MIGRATE_ON_START
+          value: "false"
+      # Runner
+      - equal:
+          path: data.SWITCHPOST_RUNNER__WORKER_CONCURRENCY
+          value: "5"
+      - equal:
+          path: data.SWITCHPOST_RUNNER__WATCHDOG_INTERVAL
+          value: "30s"
+      - equal:
+          path: data.SWITCHPOST_RUNNER__PURGE_INTERVAL
+          value: "1h"
+      # Scheduler
+      - equal:
+          path: data.SWITCHPOST_SCHEDULER__CRON_POLL_INTERVAL
+          value: "5s"
+      # Telemetry
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__TRACING_ENABLED
+          value: "false"
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__TRACING_EXPORTER
+          value: "otlp"
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__TRACING_ENDPOINT
+          value: ""
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__SAMPLING_RATE
+          value: "0.1"
+      # CORS
+      - equal:
+          path: data.SWITCHPOST_API__CORS_ALLOWED_ORIGINS
+          value: ""
+
+  # --------------------------------------------------------------------------
+  # 4. Overriding postgres pool settings
+  # --------------------------------------------------------------------------
+  - it: should reflect overridden postgres pool settings
+    set:
+      postgres:
+        maxConns: 50
+        minConns: 10
+        migrateOnStart: true
+    asserts:
+      - equal:
+          path: data.SWITCHPOST_POSTGRES__MAX_CONNS
+          value: "50"
+      - equal:
+          path: data.SWITCHPOST_POSTGRES__MIN_CONNS
+          value: "10"
+      - equal:
+          path: data.SWITCHPOST_POSTGRES__MIGRATE_ON_START
+          value: "true"
+
+  # --------------------------------------------------------------------------
+  # 5. Overriding runner settings
+  # --------------------------------------------------------------------------
+  - it: should reflect overridden runner settings
+    set:
+      runner:
+        workerConcurrency: 20
+        watchdogInterval: "60s"
+        purgeInterval: "24h"
+    asserts:
+      - equal:
+          path: data.SWITCHPOST_RUNNER__WORKER_CONCURRENCY
+          value: "20"
+      - equal:
+          path: data.SWITCHPOST_RUNNER__WATCHDOG_INTERVAL
+          value: "60s"
+      - equal:
+          path: data.SWITCHPOST_RUNNER__PURGE_INTERVAL
+          value: "24h"
+
+  # --------------------------------------------------------------------------
+  # 6. Overriding telemetry settings
+  # --------------------------------------------------------------------------
+  - it: should reflect overridden telemetry settings
+    set:
+      telemetry:
+        tracingEnabled: true
+        tracingExporter: "jaeger"
+        tracingEndpoint: "http://jaeger:4318"
+        samplingRate: 0.5
+    asserts:
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__TRACING_ENABLED
+          value: "true"
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__TRACING_EXPORTER
+          value: "jaeger"
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__TRACING_ENDPOINT
+          value: "http://jaeger:4318"
+      - equal:
+          path: data.SWITCHPOST_TELEMETRY__SAMPLING_RATE
+          value: "0.5"
+
+  # --------------------------------------------------------------------------
+  # 7. CORS allowed origins joins with comma
+  # --------------------------------------------------------------------------
+  - it: should join CORS allowed origins with commas
+    set:
+      api:
+        cors:
+          allowedOrigins:
+            - "https://app.example.com"
+            - "https://admin.example.com"
+            - "http://localhost:3000"
+    asserts:
+      - equal:
+          path: data.SWITCHPOST_API__CORS_ALLOWED_ORIGINS
+          value: "https://app.example.com,https://admin.example.com,http://localhost:3000"
+
+  # --------------------------------------------------------------------------
+  # 8. Standard labels present
+  # --------------------------------------------------------------------------
+  - it: should include standard Kubernetes labels
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: switchpost
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - isNotEmpty:
+          path: metadata.labels["helm.sh/chart"]
+      - isNotEmpty:
+          path: metadata.labels["app.kubernetes.io/version"]
+
+  # --------------------------------------------------------------------------
+  # 9. Respects fullnameOverride
+  # --------------------------------------------------------------------------
+  - it: should respect fullnameOverride for the ConfigMap name
+    set:
+      fullnameOverride: "my-custom-name"
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-custom-name-config

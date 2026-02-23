@@ -1,0 +1,89 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/}}
+
+{{- $fullname := .Values.fullnameOverride | default .Release.Name -}}
+
+SwitchPost Operator has been {{ if .Release.IsInstall }}installed{{ else }}upgraded{{ end }}.
+
+== CRDs ==
+
+  CRDs were installed automatically by Helm on first install.
+  NOTE: Helm does not upgrade or delete CRDs. To upgrade CRDs, apply
+  them manually:
+
+    kubectl apply -f crds/v1alpha1/
+
+== Webhooks ==
+{{- if .Values.webhook.enabled }}
+{{- if .Values.webhook.certManager.enabled }}
+
+  Validating webhooks are ENABLED with cert-manager TLS.
+  Ensure cert-manager is installed in the cluster.
+{{- else if .Values.webhook.existingSecret }}
+
+  Validating webhooks are ENABLED with manual TLS.
+  Using Secret: {{ .Values.webhook.existingSecret }}
+{{- else }}
+
+  WARNING: Webhooks are enabled but no TLS is configured.
+  Set webhook.certManager.enabled=true or provide webhook.existingSecret.
+{{- end }}
+{{- else }}
+
+  Validating webhooks are DISABLED.
+{{- end }}
+
+== Verify ==
+
+  kubectl get pods -l app.kubernetes.io/part-of=switchpost-operator -n {{ .Release.Namespace }}
+  kubectl logs -l app.kubernetes.io/part-of=switchpost-operator -n {{ .Release.Namespace }}
+
+== Next Steps ==
+
+  1. Create a SwitchPostConnection to point to an existing SwitchPost server:
+
+     apiVersion: switchpost.io/v1alpha1
+     kind: Connection
+     metadata:
+       name: default
+     spec:
+       baseURL: https://switchpost.example.com
+       adminKeySecretRef:
+         name: switchpost-admin-key
+         key: api-key
+
+  2. Or create a SwitchPostInstance to deploy a full SwitchPost server:
+
+     apiVersion: switchpost.io/v1alpha1
+     kind: Instance
+     metadata:
+       name: switchpost
+     spec:
+       image:
+         repository: switchpost/switchpost
+       postgres:
+         dsnSecretRef:
+           name: switchpost-postgres
+           key: dsn
+
+  See sample CRs in the switchpost-operator repository under config/samples/.
+{{- if not .Values.metrics.serviceMonitor.enabled }}
+
+  - ServiceMonitor is DISABLED. Set metrics.serviceMonitor.enabled=true if using Prometheus Operator.
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+  - Network policies are DISABLED. Set networkPolicy.enabled=true for production.
+{{- end }}

@@ -1,0 +1,24 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if .Values.scheduler.enabled }}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-scheduler
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $fullname }}-scheduler
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "switchpost.selectorLabels" (dict "root" . "component" "scheduler") | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+{{- end }}

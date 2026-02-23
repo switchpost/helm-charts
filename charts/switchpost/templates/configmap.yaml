@@ -1,0 +1,39 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+data:
+  SWITCHPOST_SERVICE__HTTP_PORT: "8080"
+  SWITCHPOST_SERVICE__METRICS_PORT: "9090"
+  SWITCHPOST_ADAPTERS__QUEUE: {{ .Values.adapters.queue | quote }}
+  SWITCHPOST_ADAPTERS__RESULT_STORE: {{ .Values.adapters.resultStore | quote }}
+  SWITCHPOST_ADAPTERS__LOCK: {{ .Values.adapters.lock | quote }}
+  SWITCHPOST_ADAPTERS__CONCURRENCY: {{ .Values.adapters.concurrency | quote }}
+  SWITCHPOST_ADAPTERS__RATE_LIMITER: {{ .Values.adapters.rateLimiter | quote }}
+  SWITCHPOST_ADAPTERS__RUN_EVENT_BUS: {{ .Values.adapters.runEventBus | quote }}
+  SWITCHPOST_ADAPTERS__SECRET_MANAGER: {{ .Values.adapters.secretManager | quote }}
+  SWITCHPOST_ADAPTERS__NOTIFIER: {{ .Values.adapters.notifier | quote }}
+  SWITCHPOST_POSTGRES__MAX_CONNS: {{ .Values.postgres.maxConns | toString | quote }}
+  SWITCHPOST_POSTGRES__MIN_CONNS: {{ .Values.postgres.minConns | toString | quote }}
+  SWITCHPOST_POSTGRES__MIGRATE_ON_START: {{ .Values.postgres.migrateOnStart | toString | quote }}
+  SWITCHPOST_RUNNER__WORKER_CONCURRENCY: {{ .Values.runner.workerConcurrency | toString | quote }}
+  SWITCHPOST_RUNNER__WATCHDOG_INTERVAL: {{ .Values.runner.watchdogInterval | quote }}
+  SWITCHPOST_RUNNER__PURGE_INTERVAL: {{ .Values.runner.purgeInterval | quote }}
+  SWITCHPOST_SCHEDULER__CRON_POLL_INTERVAL: {{ .Values.scheduler.cronPollInterval | quote }}
+  SWITCHPOST_TELEMETRY__TRACING_ENABLED: {{ .Values.telemetry.tracingEnabled | toString | quote }}
+  SWITCHPOST_TELEMETRY__TRACING_EXPORTER: {{ .Values.telemetry.tracingExporter | quote }}
+  SWITCHPOST_TELEMETRY__TRACING_ENDPOINT: {{ .Values.telemetry.tracingEndpoint | quote }}
+  SWITCHPOST_TELEMETRY__SAMPLING_RATE: {{ .Values.telemetry.samplingRate | toString | quote }}
+  SWITCHPOST_API__CORS_ALLOWED_ORIGINS: {{ join "," .Values.api.cors.allowedOrigins | quote }}
