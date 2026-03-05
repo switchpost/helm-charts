@@ -20,7 +20,7 @@
       "properties": {
         "queue": { "type": "string", "enum": ["postgres", "redis", "sqs", "pubsub"] },
         "resultStore": { "type": "string", "enum": ["postgres", "s3", "gcs"] },
-        "lock": { "type": "string", "enum": ["postgres", "redis", "etcd"] },
+        "lock": { "type": "string", "enum": ["postgres", "redis", "etcd", "k8s", "consul"] },
         "concurrency": { "type": "string", "enum": ["postgres", "redis"] },
         "rateLimiter": { "type": "string", "enum": ["memory", "redis"] },
         "runEventBus": { "type": "string", "enum": ["postgres", "redis", "memory"] },
@@ -110,7 +110,7 @@
       "type": "object",
       "properties": {
         "enabled": { "type": "boolean" },
-        "replicas": { "type": "integer", "minimum": 1, "maximum": 1, "description": "Must be 1 unless application-level leader election is configured" },
+        "replicas": { "type": "integer", "minimum": 1, "description": "Safe to increase above 1 when using a lock adapter with leader election (k8s, consul, etcd, redis)" },
         "resources": { "type": "object" },
         "cronPollInterval": { "type": "string" },
         "nodeSelector": { "type": "object" },

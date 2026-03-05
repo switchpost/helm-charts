@@ -39,7 +39,7 @@ imagePullSecrets: []
 adapters:
   queue: "postgres"         # postgres, redis, sqs, pubsub
   resultStore: "postgres"   # postgres, s3, gcs
-  lock: "postgres"          # postgres, redis, etcd
+  lock: "postgres"          # postgres, redis, etcd, k8s, consul
   concurrency: "postgres"   # postgres, redis
   rateLimiter: "memory"     # memory, redis
   runEventBus: "postgres"   # postgres, redis, memory
