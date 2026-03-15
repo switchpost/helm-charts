@@ -2,7 +2,7 @@
 Copyright 2026 SwitchPost Authors
 SPDX-License-Identifier: Apache-2.0
 */}}
-{{- if .Values.runner.enabled }}
+{{- if and .Values.runner.enabled (ne .Values.cluster.mode "raft") }}
 {{- $fullname := include "switchpost.fullname" . -}}
 apiVersion: v1
 kind: Service

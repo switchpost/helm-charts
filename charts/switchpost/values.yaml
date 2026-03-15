@@ -166,6 +166,38 @@ metrics:
     labels: {}  # additional labels for Prometheus serviceMonitorSelector
 
 ## ---------------------------------------------------------------------------
+## Cluster coordination (Raft consensus)
+##
+## When mode=raft, a StatefulSet replaces the separate api/runner/scheduler
+## Deployments. Each pod runs all services and participates in Raft consensus.
+## Pod-0 automatically bootstraps; subsequent pods join via pod-0.
+## ---------------------------------------------------------------------------
+cluster:
+  mode: "standalone"         # standalone (Deployments), raft (StatefulSet)
+  replicas: 3                # only used when mode=raft
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  storage:
+    size: 1Gi
+    storageClassName: ""     # empty = cluster default
+  service:
+    type: ClusterIP
+    port: 80                 # external API port
+  terminationGracePeriodSeconds: 60
+  bindAddress: "0.0.0.0:7946"
+  raft:
+    dataDir: "/data/raft"
+    snapshotInterval: 120
+    snapshotThreshold: 1024
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+## ---------------------------------------------------------------------------
 ## Postgres connection-pool tuning
 ## ---------------------------------------------------------------------------
 postgres:

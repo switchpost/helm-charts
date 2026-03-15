@@ -2,7 +2,7 @@
 Copyright 2026 SwitchPost Authors
 SPDX-License-Identifier: Apache-2.0
 */}}
-{{- if and .Values.runner.enabled .Values.runner.autoscaling.enabled }}
+{{- if and .Values.runner.enabled .Values.runner.autoscaling.enabled (ne .Values.cluster.mode "raft") }}
 {{- $fullname := include "switchpost.fullname" . -}}
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

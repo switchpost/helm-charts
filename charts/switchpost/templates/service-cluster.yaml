@@ -1,0 +1,28 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if eq .Values.cluster.mode "raft" }}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-cluster
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $fullname }}-cluster
+spec:
+  type: {{ .Values.cluster.service.type }}
+  selector:
+    {{- include "switchpost.selectorLabels" (dict "root" . "component" "cluster") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.cluster.service.port }}
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+{{- end }}

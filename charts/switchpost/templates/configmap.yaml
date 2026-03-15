@@ -37,3 +37,8 @@ data:
   SWITCHPOST_TELEMETRY__TRACING_ENDPOINT: {{ .Values.telemetry.tracingEndpoint | quote }}
   SWITCHPOST_TELEMETRY__SAMPLING_RATE: {{ .Values.telemetry.samplingRate | toString | quote }}
   SWITCHPOST_API__CORS_ALLOWED_ORIGINS: {{ join "," .Values.api.cors.allowedOrigins | quote }}
+  SWITCHPOST_CLUSTER__MODE: {{ .Values.cluster.mode | quote }}
+  SWITCHPOST_CLUSTER__BIND_ADDRESS: {{ .Values.cluster.bindAddress | quote }}
+  SWITCHPOST_CLUSTER__RAFT__DATA_DIR: {{ .Values.cluster.raft.dataDir | quote }}
+  SWITCHPOST_CLUSTER__RAFT__SNAPSHOT_INTERVAL: {{ .Values.cluster.raft.snapshotInterval | toString | quote }}
+  SWITCHPOST_CLUSTER__RAFT__SNAPSHOT_THRESHOLD: {{ .Values.cluster.raft.snapshotThreshold | toString | quote }}
