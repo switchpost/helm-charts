@@ -83,7 +83,7 @@ spec:
             - name: SWITCHPOST_CLUSTER__BOOTSTRAP
               value: "auto"
             - name: SWITCHPOST_CLUSTER__DISCOVERY__SEEDS
-              value: "{{ $fullname }}-cluster-0.{{ $fullname }}-cluster-headless.$(POD_NAMESPACE).svc.cluster.local:8080"
+              value: "{{ $fullname }}-cluster-0.{{ $fullname }}-cluster-headless.$(POD_NAMESPACE).svc.cluster.local:9090"
           resources:
             {{- toYaml .Values.cluster.resources | nindent 12 }}
           securityContext:
