@@ -1,0 +1,125 @@
+{{/*
+Copyright 2026 SwitchPost Authors
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if eq .Values.cluster.mode "raft" }}
+{{- $fullname := include "switchpost.fullname" . -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}-cluster
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "switchpost.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $fullname }}-cluster
+spec:
+  serviceName: {{ $fullname }}-cluster-headless
+  replicas: {{ .Values.cluster.replicas }}
+  podManagementPolicy: OrderedReady
+  selector:
+    matchLabels:
+      {{- include "switchpost.selectorLabels" (dict "root" . "component" "cluster") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "switchpost.labels" . | nindent 8 }}
+        {{- include "switchpost.selectorLabels" (dict "root" . "component" "cluster") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "switchpost.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.cluster.terminationGracePeriodSeconds }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      containers:
+        - name: switchpost
+          image: {{ include "switchpost.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+            - name: raft
+              containerPort: 7946
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+            {{- range .Values.extraEnvFrom }}
+            - {{- toYaml . | nindent 14 }}
+            {{- end }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: SWITCHPOST_SERVICE__NAME
+              value: "$(POD_NAME)"
+            - name: SWITCHPOST_CLUSTER__NODE_ID
+              value: "$(POD_NAME)"
+            - name: SWITCHPOST_CLUSTER__ADVERTISE_ADDRESS
+              value: "$(POD_NAME).{{ $fullname }}-cluster-headless.$(POD_NAMESPACE).svc.cluster.local:7946"
+            - name: SWITCHPOST_CLUSTER__BOOTSTRAP
+              value: "auto"
+            - name: SWITCHPOST_CLUSTER__DISCOVERY__SEEDS
+              value: "{{ $fullname }}-cluster-0.{{ $fullname }}-cluster-headless.$(POD_NAMESPACE).svc.cluster.local:9090"
+          resources:
+            {{- toYaml .Values.cluster.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          startupProbe:
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: raft-data
+              mountPath: {{ .Values.cluster.raft.dataDir }}
+      {{- with .Values.cluster.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.cluster.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.cluster.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: raft-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.cluster.storage.storageClassName }}
+        storageClassName: {{ .Values.cluster.storage.storageClassName | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.cluster.storage.size }}
+{{- end }}
